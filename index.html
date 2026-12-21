@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeuroEngineer AI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--line:#26344f;--txt:#edf3ff;--muted:#a9b8d0;--accent:#65b8ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0%,#172b4c,var(--bg) 45%);color:var(--txt);font:16px system-ui,Arial}
+main{max-width:980px;margin:0 auto;padding:32px 18px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(28px,5vw,44px);margin:8px 0}p,.muted{color:var(--muted)}.tag{color:#8ed2ff;border:1px solid #315b83;border-radius:20px;padding:6px 12px;font-size:13px}
+.panel{background:#121a2deF;border:1px solid var(--line);border-radius:18px;padding:22px;margin-top:22px;box-shadow:0 16px 55px #0005}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+label{display:block;color:var(--muted);font-size:14px;margin-bottom:6px}input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0b1324;color:var(--txt);font-size:16px}
+button{border:0;border-radius:10px;padding:13px 18px;background:var(--accent);color:#07111e;font-weight:700;font-size:15px;cursor:pointer;margin-top:16px}
+button:disabled{opacity:.5;cursor:wait}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+pre{white-space:pre-wrap;overflow:auto;background:#080e19;border:1px solid var(--line);border-radius:10px;padding:14px;color:#c8e4ff;max-height:360px}
+.notice{border-left:3px solid #e8b75b;padding:10px 13px;background:#302819;color:#f4dfb6;border-radius:6px;font-size:13px;margin-top:16px}
+a{color:#8ed2ff}.small{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body><main>
+<div class="top"><div><div class="tag">ENGINEERING ASSISTANT · BETA</div><h1>NeuroEngineer AI</h1><p>Проектируй. Моделируй. Проверяй. / Design. Model. Review.</p></div>
+<select id="lang" aria-label="Language" style="width:auto"><option value="ru">Русский</option><option value="en">English</option></select></div>
+<section class="panel">
+<h2 id="formTitle">Новый проект: корпус</h2>
+<p id="formDesc">Создай параметрическую концептуальную модель прямоугольного корпуса. Все размеры — в миллиметрах.</p>
+<div class="grid">
+<div><label id="l1" for="length">Длина, мм</label><input id="length" type="number" min="1" max="1000" value="120"></div>
+<div><label id="l2" for="width">Ширина, мм</label><input id="width" type="number" min="1" max="1000" value="80"></div>
+<div><label id="l3" for="height">Высота, мм</label><input id="height" type="number" min="1" max="1000" value="35"></div>
+<div><label id="l4" for="wall">Толщина стенки/дна, мм</label><input id="wall" type="number" min="0.1" max="30" step="0.1" value="3"></div>
+<div><label id="l5" for="hole">Диаметр крепёжных отверстий, мм (0 = без отверстий)</label><input id="hole" type="number" min="0" max="30" step="0.1" value="4"></div>
+</div>
+<button id="generate" onclick="generate()">Создать модель / Generate model</button>
+<div id="status" class="muted" role="status" aria-live="polite"></div>
+</section>
+<section class="panel" id="result" hidden>
+<h2 id="resultTitle">Результат</h2><p id="summary"></p>
+<div class="row"><button id="download" onclick="downloadScad()">Скачать OpenSCAD (.scad)</button><a href="https://openscad.org/downloads.html" target="_blank" rel="noopener">Скачать OpenSCAD</a></div>
+<h3>OpenSCAD source</h3><pre id="code"></pre><div class="notice" id="notice"></div>
+</section>
+<section class="panel"><h3 id="aboutTitle">Что умеет первая версия</h3><p id="aboutText">Генерирует параметрическую модель корпуса и геометрическую оценку. Это стартовый прототип: полноценная нейросетевая генерация проектов, STEP-экспорт и расчёты прочности пока не подключены.</p>
+<p class="small">NeuroEngineer AI · v0.1.0 · <a href="/health">API status</a></p></section>
+</main>
+<script>
+let currentScad="";
+const strings={
+ru:{formTitle:"Новый проект: корпус",formDesc:"Создай параметрическую концептуальную модель прямоугольного корпуса. Все размеры — в миллиметрах.",labels:["Длина, мм","Ширина, мм","Высота, мм","Толщина стенки/дна, мм","Диаметр крепёжных отверстий, мм (0 = без отверстий)"],button:"Создать модель",result:"Результат",download:"Скачать OpenSCAD (.scad)",notice:"Концептуальная модель. Перед производством проверьте размеры, допуски, материал, нагрузки и применимые стандарты с квалифицированным инженером.",aboutTitle:"Что умеет первая версия",aboutText:"Генерирует параметрическую модель корпуса и геометрическую оценку. Это стартовый прототип: полноценная нейросетевая генерация проектов, STEP-экспорт и расчёты прочности пока не подключены.",working:"Создаю модель…",done:"Модель готова.",error:"Ошибка: "},
+en:{formTitle:"New project: enclosure",formDesc:"Generate a parametric concept model of a rectangular enclosure. All dimensions are in millimeters.",labels:["Length, mm","Width, mm","Height, mm","Wall/base thickness, mm","Mounting hole diameter, mm (0 = no holes)"],button:"Generate model",result:"Result",download:"Download OpenSCAD (.scad)",notice:"Concept model only. Before manufacturing, have dimensions, tolerances, material, loads and applicable standards reviewed by a qualified engineer.",aboutTitle:"What this first version can do",aboutText:"Generates a parametric enclosure model and geometric estimate. This is an MVP: full neural project generation, STEP export and strength simulation are not connected yet.",working:"Generating model…",done:"Model generated.",error:"Error: "}
+};
+function setLang(){
+ const s=strings[document.getElementById("lang").value];document.getElementById("formTitle").textContent=s.formTitle;document.getElementById("formDesc").textContent=s.formDesc;
+ ["l1","l2","l3","l4","l5"].forEach((id,i)=>document.getElementById(id).textContent=s.labels[i]);
+ document.getElementById("generate").textContent=s.button;document.getElementById("resultTitle").textContent=s.result;document.getElementById("download").textContent=s.download;
+ document.getElementById("aboutTitle").textContent=s.aboutTitle;document.getElementById("aboutText").textContent=s.aboutText;
+ if(currentScad)document.getElementById("notice").textContent=s.notice;
+}
+document.getElementById("lang").addEventListener("change",setLang);setLang();
+async function generate(){
+ const lang=document.getElementById("lang").value,s=strings[lang],btn=document.getElementById("generate");
+ btn.disabled=true;document.getElementById("status").textContent=s.working;
+ const payload={
+  length:+document.getElementById("length").value,
+  width:+document.getElementById("width").value,
+  height:+document.getElementById("height").value,
+  wall:+document.getElementById("wall").value,
+  hole_diameter:+document.getElementById("hole").value,
+  language:lang
+ };
+ try{
+  const r=await fetch("/api/design",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const data=await r.json();if(!r.ok)throw new Error(data.detail||"Request failed");
+  currentScad=data.scad;document.getElementById("summary").textContent=data.summary;
+  document.getElementById("code").textContent=data.scad;document.getElementById("notice").textContent=s.notice;
+  document.getElementById("result").hidden=false;document.getElementById("status").textContent=s.done;
+ }catch(e){document.getElementById("status").textContent=s.error+e.message}
+ finally{btn.disabled=false}
+}
+function downloadScad(){
+ if(!currentScad)return;const blob=new Blob([currentScad],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob);
+ const a=document.createElement("a");a.href=url;a.download="neuroengineer_enclosure.scad";a.click();URL.revokeObjectURL(url);
+}
+</script></body></html>
